@@ -65,6 +65,7 @@ tr.row.sel{background:var(--brand-l);box-shadow:inset -4px 0 0 var(--brand)}
 #reader{width:100%;min-height:150px}
 #reader video{width:100%!important;object-fit:cover}
 .camBar{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 12px;background:var(--bg);font-size:13px;color:var(--muted)}
+.camBar select{flex:1;min-width:0;font:inherit;font-size:13px;padding:4px 6px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink)}
 .camBar button{background:var(--red);color:#fff;border-radius:6px;padding:4px 14px;font-weight:700}
 .ghost.on{background:var(--brand);color:#fff;border-color:var(--brand)}
 .toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:11px 20px;border-radius:10px;font-weight:600;z-index:9;opacity:0;pointer-events:none;transition:opacity .2s}
@@ -94,7 +95,7 @@ tr.row.sel{background:var(--brand-l);box-shadow:inset -4px 0 0 var(--brand)}
   <section aria-label="المنتجات والآلة الحاسبة">
     <div class="cam" id="camBox" hidden>
       <div id="reader"></div>
-      <div class="camBar"><span id="camMsg">وجّه الباركود ناحية الكاميرا</span><button id="camStop">إيقاف</button></div>
+      <div class="camBar"><select id="camSel" aria-label="اختار الكاميرا"></select><button id="camStop">إيقاف</button></div>
     </div>
     <div class="list" id="plist"></div>
     <div class="pad">
@@ -308,13 +309,29 @@ async function startCam(){
   try{
     const F = Html5QrcodeSupportedFormats;
     scanner = new Html5Qrcode('reader', {
-      verbose: false, useBarCodeDetectorIfSupported: true,
+      verbose: false, experimentalFeatures: {useBarCodeDetectorIfSupported: true},
       formatsToSupport: [F.CODE_39]
     });
     const cams = await Html5Qrcode.getCameras();
     if (!cams.length) throw new Error('مفيش كاميرا');
-    const back = cams.find(c => /back|rear|environment|خلف/i.test(c.label));
-    await scanner.start((back || cams[0]).id, {fps: 15, qrbox: {width: 360, height: 120}}, onScan, () => {});
+    const isIR = c => /\bir\b|infrared|depth|hello/i.test(c.label);
+    const sel = $('camSel');
+    sel.innerHTML = cams.map((c,i) => `<option value="${esc(c.id)}">${esc(c.label || ('كاميرا ' + (i+1)))}</option>`).join('');
+    const saved = localStorage.getItem('pos_cam');
+    const pick = cams.find(c => c.id === saved)
+      || cams.find(c => !isIR(c) && /back|rear|environment|خلف/i.test(c.label))
+      || cams.find(c => !isIR(c)) || cams[0];
+    sel.value = pick.id;
+    // بدون مربع قراءة: بيفحص الصورة كلها، وبدقة أعلى عشان الباركود الرفيع
+    try{
+      await scanner.start(pick.id, {fps: 15, videoConstraints: {deviceId: {exact: pick.id}, width: {ideal: 1920}, height: {ideal: 1080}}}, onScan, () => {});
+    }catch(e1){
+      await scanner.start(pick.id, {fps: 15}, onScan, () => {});
+    }
+    setTimeout(() => {
+      const v = document.querySelector('#reader video');
+      if (camOn && (!v || v.videoWidth === 0)) toast('الصورة مش ظاهرة، جرّب كاميرا تانية من القايمة', true);
+    }, 3000);
     camOn = true; $('cam').classList.add('on'); $('cam').textContent = 'إيقاف الكاميرا';
   }catch(e){
     $('camBox').hidden = true; scanner = null;
@@ -330,6 +347,7 @@ async function stopCam(){
 }
 $('cam').onclick = startCam;
 $('camStop').onclick = stopCam;
+$('camSel').onchange = async () => { localStorage.setItem('pos_cam', $('camSel').value); await stopCam(); startCam(); };
 
 try{ const c = JSON.parse(localStorage.getItem('pos_products') || '[]'); if (c.length) setProducts(c); }catch(e){}
 render(); renderList(); loadProducts(true);
