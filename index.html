@@ -62,8 +62,9 @@ tr.row.sel{background:var(--brand-l);box-shadow:inset -4px 0 0 var(--brand)}
 .pay:disabled{opacity:.5;cursor:not-allowed}
 .cam{border-bottom:1px solid var(--line);background:#000}
 .cam[hidden]{display:none}
-#reader{width:100%;min-height:150px}
-#reader video{width:100%!important;object-fit:cover}
+#reader{width:100%;min-height:150px;position:relative;overflow:hidden}
+#reader video{width:100%;display:block}
+#reader canvas{display:none}
 .camBar{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 12px;background:var(--bg);font-size:13px;color:var(--muted)}
 .camBar select{flex:1;min-width:0;font:inherit;font-size:13px;padding:4px 6px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink)}
 .camBar button{background:var(--red);color:#fff;border-radius:6px;padding:4px 14px;font-weight:700}
@@ -73,7 +74,7 @@ tr.row.sel{background:var(--brand-l);box-shadow:inset -4px 0 0 var(--brand)}
 @media(max-width:900px){.pos{grid-template-columns:1fr;height:auto;direction:rtl}.pos>section{min-height:60vh}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@ericblade/quagga2@1.8.4/dist/quagga.min.js"></script>
 </head>
 <body>
 <div class="pos">
@@ -293,55 +294,60 @@ $('pay').onclick = async () => {
   busy = false; $('pay').disabled = false; $('pay').textContent = 'تأكيد البيع';
 };
 
-/* ---------- سكان بالكاميرا ---------- */
-let scanner = null, camOn = false, lastCode = '', lastT = 0;
+/* ---------- سكان بالكاميرا (Code 39) ---------- */
+let camOn = false, lastCode = '', lastT = 0, pend = '', pendN = 0;
 function okBeep(){ try{ const a=new AudioContext(),o=a.createOscillator(); o.frequency.value=880; o.connect(a.destination); o.start(); setTimeout(()=>{o.stop();a.close()},90);}catch(e){} }
-function onScan(text){
+function onDetected(r){
+  const cc = r && r.codeResult; if (!cc || !cc.code) return;
+  const errs = (cc.decodedCodes || []).filter(x => x.error !== undefined).map(x => x.error);
+  const avg = errs.length ? errs.reduce((a,b) => a + b, 0) / errs.length : 1;
+  if (avg > 0.12) return;                         // قراءة مشكوك فيها
+  const text = String(cc.code).trim();
+  if (text === pend) pendN++; else { pend = text; pendN = 1; }
+  if (pendN < 2) return;                          // لازم تتقرا مرتين ورا بعض
   const now = Date.now();
-  if (text === lastCode && now - lastT < 2000) return;   // يمنع تكرار نفس القراءة
-  lastCode = text; lastT = now;
-  okBeep(); addCode(text.trim());
+  if (text === lastCode && now - lastT < 2000){ lastT = now; return; }
+  lastCode = text; lastT = now; pend = ''; pendN = 0;
+  okBeep(); addCode(text);
 }
 async function startCam(){
   if (camOn) return stopCam();
-  if (!window.Html5Qrcode) return toast('مكتبة الكاميرا مش متحملة، اتأكد من النت', true);
+  if (!window.Quagga) return toast('مكتبة الكاميرا مش متحملة، اتأكد من النت', true);
   $('camBox').hidden = false;
   try{
-    const F = Html5QrcodeSupportedFormats;
-    scanner = new Html5Qrcode('reader', {
-      verbose: false, experimentalFeatures: {useBarCodeDetectorIfSupported: true},
-      formatsToSupport: [F.CODE_39]
-    });
-    const cams = await Html5Qrcode.getCameras();
+    const tmp = await navigator.mediaDevices.getUserMedia({video: true});   // عشان الإذن وأسماء الكاميرات
+    tmp.getTracks().forEach(t => t.stop());
+    const cams = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput');
     if (!cams.length) throw new Error('مفيش كاميرا');
     const isIR = c => /\bir\b|infrared|depth|hello/i.test(c.label);
     const sel = $('camSel');
-    sel.innerHTML = cams.map((c,i) => `<option value="${esc(c.id)}">${esc(c.label || ('كاميرا ' + (i+1)))}</option>`).join('');
+    sel.innerHTML = cams.map((c,i) => `<option value="${esc(c.deviceId)}">${esc(c.label || ('كاميرا ' + (i+1)))}</option>`).join('');
     const saved = localStorage.getItem('pos_cam');
-    const pick = cams.find(c => c.id === saved)
+    const pick = cams.find(c => c.deviceId === saved)
       || cams.find(c => !isIR(c) && /back|rear|environment|خلف/i.test(c.label))
       || cams.find(c => !isIR(c)) || cams[0];
-    sel.value = pick.id;
-    // بدون مربع قراءة: بيفحص الصورة كلها، وبدقة أعلى عشان الباركود الرفيع
-    try{
-      await scanner.start(pick.id, {fps: 15, videoConstraints: {deviceId: {exact: pick.id}, width: {ideal: 1920}, height: {ideal: 1080}}}, onScan, () => {});
-    }catch(e1){
-      await scanner.start(pick.id, {fps: 15}, onScan, () => {});
-    }
+    sel.value = pick.deviceId;
+    await new Promise((res, rej) => Quagga.init({
+      inputStream: {type: 'LiveStream', target: $('reader'), constraints: {deviceId: pick.deviceId, width: {ideal: 1280}, height: {ideal: 720}}},
+      decoder: {readers: ['code_39_reader']},
+      locator: {patchSize: 'large', halfSample: false},
+      locate: true, numOfWorkers: 0, frequency: 10
+    }, err => err ? rej(err) : res()));
+    Quagga.onDetected(onDetected); Quagga.start();
+    camOn = true; $('cam').classList.add('on'); $('cam').textContent = 'إيقاف الكاميرا';
     setTimeout(() => {
       const v = document.querySelector('#reader video');
       if (camOn && (!v || v.videoWidth === 0)) toast('الصورة مش ظاهرة، جرّب كاميرا تانية من القايمة', true);
     }, 3000);
-    camOn = true; $('cam').classList.add('on'); $('cam').textContent = 'إيقاف الكاميرا';
   }catch(e){
-    $('camBox').hidden = true; scanner = null;
-    const denied = /permission|denied|NotAllowed/i.test(String(e));
-    toast(denied ? 'الكاميرا ممنوعة، اسمح بيها من أيقونة القفل جنب الرابط' : 'تعذر تشغيل الكاميرا: ' + (e.message || e), true);
+    $('camBox').hidden = true; try{ Quagga.stop(); }catch(x){}
+    const denied = /permission|denied|NotAllowed/i.test(String(e && (e.name || e)) + String(e && e.message));
+    toast(denied ? 'الكاميرا ممنوعة، اسمح بيها من أيقونة القفل جنب الرابط' : 'تعذر تشغيل الكاميرا: ' + ((e && e.message) || e), true);
   }
 }
 async function stopCam(){
-  try{ if (scanner){ await scanner.stop(); scanner.clear(); } }catch(e){}
-  scanner = null; camOn = false; $('camBox').hidden = true;
+  try{ Quagga.offDetected(onDetected); Quagga.stop(); }catch(e){}
+  $('reader').innerHTML = ''; camOn = false; pend = ''; pendN = 0; $('camBox').hidden = true;
   $('cam').classList.remove('on'); $('cam').textContent = 'سكان بالكاميرا';
   $('scan').focus();
 }
