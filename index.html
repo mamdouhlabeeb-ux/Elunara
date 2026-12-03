@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>نقطة البيع</title>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --ink:#1c2530; --muted:#6b7684; --line:#e1e5ea; --bg:#eef1f4; --panel:#fff;
+  --brand:#0f766e; --brand-d:#0b5a54; --brand-l:#e1f3f1; --amber:#b45309; --amber-l:#fdf0dc; --red:#c0392b;
+}
+@media (prefers-color-scheme: dark){
+  :root{--ink:#e8edf2; --muted:#93a0ae; --line:#2c3743; --bg:#141b22; --panel:#1b242d; --brand:#2fb3a6; --brand-d:#269b90; --brand-l:#16302f; --amber:#f0b45a; --amber-l:#3a2d17; --red:#ef7b6e;}
+}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%}
+body{font-family:'Cairo',system-ui,sans-serif;background:var(--bg);color:var(--ink);font-size:15px}
+button{font-family:inherit;cursor:pointer;border:0;color:inherit}
+:focus-visible{outline:3px solid var(--brand);outline-offset:1px}
+.pos{display:grid;grid-template-columns:1fr 430px;height:100%;direction:ltr;gap:12px;padding:12px}
+.pos>section{direction:rtl;background:var(--panel);border:1px solid var(--line);border-radius:10px;display:flex;flex-direction:column;min-height:0;overflow:hidden}
+.top{display:flex;gap:10px;padding:12px;border-bottom:1px solid var(--line);align-items:center}
+.top input{flex:1;font:inherit;font-size:18px;padding:11px 14px;border:2px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+.top input:focus{border-color:var(--brand);outline:0;background:var(--panel)}
+.ghost{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px 12px;font-weight:600}
+.ghost:hover{border-color:var(--brand)}
+.lines{flex:1;overflow:auto}
+table{width:100%;border-collapse:collapse}
+th{position:sticky;top:0;background:var(--bg);text-align:right;font-weight:600;color:var(--muted);padding:8px 12px;font-size:13px;border-bottom:1px solid var(--line)}
+td{padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:middle}
+tr.row{cursor:pointer}
+tr.row:hover{background:var(--bg)}
+tr.row.sel{background:var(--brand-l);box-shadow:inset -4px 0 0 var(--brand)}
+.nm{font-weight:700}.cd{color:var(--muted);font-size:12px}
+.dsc{display:inline-block;background:var(--amber-l);color:var(--amber);border-radius:6px;padding:1px 7px;font-size:12px;font-weight:700}
+.x{background:transparent;color:var(--muted);font-size:18px;padding:2px 8px;border-radius:6px}.x:hover{color:var(--red)}
+.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+.empty{padding:70px 20px;text-align:center;color:var(--muted)}
+.empty b{display:block;font-size:19px;color:var(--ink);margin-bottom:6px}
+.tot{border-top:1px solid var(--line);padding:12px 16px;display:grid;gap:4px;background:var(--bg)}
+.tot div{display:flex;justify-content:space-between;color:var(--muted)}
+.tot .grand{color:var(--ink);font-size:28px;font-weight:800;margin-top:4px}
+/* right */
+.list{flex:1;overflow:auto;padding:6px}
+.list button{display:flex;justify-content:space-between;width:100%;text-align:right;padding:9px 10px;background:transparent;border-radius:8px;gap:8px}
+.list button:hover{background:var(--brand-l)}
+.list small{color:var(--muted)}
+.pad{border-top:1px solid var(--line);padding:10px;background:var(--bg)}
+.target{font-size:13px;margin-bottom:8px;padding:6px 10px;border-radius:8px;background:var(--panel);border:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:8px}
+.target b{color:var(--brand)}
+.target button{background:var(--brand-l);color:var(--brand);border-radius:6px;padding:3px 10px;font-weight:700;font-size:13px}
+.keys{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;direction:ltr}
+.keys button{background:var(--panel);border:1px solid var(--line);border-radius:8px;height:50px;font-size:20px;font-weight:700}
+.keys button:hover{border-color:var(--brand)}
+.keys button:active{transform:scale(.97)}
+.keys .mode{font-size:14px;font-weight:700;direction:rtl}
+.keys .mode.on{background:var(--brand);color:#fff;border-color:var(--brand)}
+.keys .mode.d.on{background:var(--amber);border-color:var(--amber);color:#fff}
+.pay{width:100%;margin-top:8px;background:var(--brand);color:#fff;border-radius:10px;height:58px;font-size:20px;font-weight:800}
+.pay:hover:not(:disabled){background:var(--brand-d)}
+.pay:disabled{opacity:.5;cursor:not-allowed}
+.cam{border-bottom:1px solid var(--line);background:#000}
+.cam[hidden]{display:none}
+#reader{width:100%;min-height:150px}
+#reader video{width:100%!important;object-fit:cover}
+.camBar{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 12px;background:var(--bg);font-size:13px;color:var(--muted)}
+.camBar button{background:var(--red);color:#fff;border-radius:6px;padding:4px 14px;font-weight:700}
+.ghost.on{background:var(--brand);color:#fff;border-color:var(--brand)}
+.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:11px 20px;border-radius:10px;font-weight:600;z-index:9;opacity:0;pointer-events:none;transition:opacity .2s}
+.toast.show{opacity:1}.toast.err{background:var(--red);color:#fff}
+@media(max-width:900px){.pos{grid-template-columns:1fr;height:auto;direction:rtl}.pos>section{min-height:60vh}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js"></script>
+</head>
+<body>
+<div class="pos">
+  <section aria-label="الفاتورة">
+    <div class="top">
+      <input id="scan" placeholder="اعمل سكان للباركود أو اكتب الكود أو اسم المنتج ثم Enter" autocomplete="off" autofocus>
+      <button class="ghost" id="cam">سكان بالكاميرا</button>
+      <button class="ghost" id="reload" title="تحديث المنتجات من الشيت">تحديث</button>
+      <button class="ghost" id="clear">فاتورة جديدة</button>
+    </div>
+    <div class="lines" id="lines"></div>
+    <div class="tot">
+      <div><span>عدد القطع</span><span id="tItems" class="num">0</span></div>
+      <div><span>الإجمالي قبل خصم الفاتورة</span><span id="tSub" class="num">0.00</span></div>
+      <div><span>خصم الفاتورة</span><span id="tDisc" class="num">0.00</span></div>
+      <div class="grand"><span>الإجمالي</span><span id="tTotal" class="num">0.00</span></div>
+    </div>
+  </section>
+  <section aria-label="المنتجات والآلة الحاسبة">
+    <div class="cam" id="camBox" hidden>
+      <div id="reader"></div>
+      <div class="camBar"><span id="camMsg">وجّه الباركود ناحية الكاميرا</span><button id="camStop">إيقاف</button></div>
+    </div>
+    <div class="list" id="plist"></div>
+    <div class="pad">
+      <div class="target"><span id="targetTxt"></span><button id="toInv">الفاتورة كلها</button></div>
+      <div class="keys" id="keys"></div>
+      <button class="pay" id="pay">تأكيد البيع</button>
+    </div>
+  </section>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+// 1) حط رابط الـ Web App بتاع Apps Script هنا (أو هيسألك عليه أول مرة)
+const API_URL = 'PASTE_WEB_APP_URL_HERE';
+
+let API = API_URL.startsWith('http') ? API_URL : (localStorage.getItem('pos_api') || '');
+let products = [], pmap = {};
+let lines = [];               // {code,name,price,qty,dt:'pct'|'amt',dv:number}
+let inv = {dt:'pct', dv:0};
+let sel = -1, mode = 'qty', buf = '', fresh = true, busy = false;
+
+const $ = id => document.getElementById(id);
+const f2 = n => (Math.round(n*100)/100).toFixed(2);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+function toast(msg, err){
+  const t = $('toast'); t.textContent = msg; t.className = 'toast show' + (err ? ' err' : '');
+  clearTimeout(toast.t); toast.t = setTimeout(() => t.className = 'toast', 2200);
+  if (err) beep();
+}
+function beep(){ try{ const a=new AudioContext(),o=a.createOscillator(); o.frequency.value=220; o.connect(a.destination); o.start(); setTimeout(()=>{o.stop();a.close()},180);}catch(e){} }
+
+/* ---------- المنتجات ---------- */
+function setProducts(list){
+  products = list; pmap = {};
+  list.forEach(p => pmap[String(p.code).trim()] = p);
+  renderList();
+}
+async function loadProducts(silent){
+  if (!API){
+    API = (prompt('الصق رابط الـ Web App بتاع Apps Script') || '').trim();
+    if (!API) return;
+    localStorage.setItem('pos_api', API);
+  }
+  try{
+    const r = await (await fetch(API + (API.includes('?') ? '&' : '?') + 'action=products')).json();
+    if (!r.ok) throw new Error(r.error);
+    setProducts(r.products);
+    localStorage.setItem('pos_products', JSON.stringify(r.products));
+    if (!silent) toast('تم تحديث ' + r.products.length + ' منتج');
+  }catch(e){ toast('تعذر تحميل المنتجات: ' + e.message, true); }
+}
+
+/* ---------- الفاتورة ---------- */
+function lineGross(l){ return l.qty * l.price; }
+function lineNet(l){
+  const g = lineGross(l);
+  const d = l.dt === 'pct' ? g * Math.min(l.dv,100) / 100 : Math.min(l.dv, g);
+  return g - d;
+}
+function totals(){
+  const sub = lines.reduce((s,l) => s + lineNet(l), 0);
+  const d = inv.dt === 'pct' ? sub * Math.min(inv.dv,100) / 100 : Math.min(inv.dv, sub);
+  return {sub, d, total: sub - d, factor: sub > 0 ? (sub - d) / sub : 1};
+}
+async function addCode(raw){
+  const code = raw.trim(); if (!code) return;
+  let p = pmap[code];
+  if (!p){ await loadProducts(true); p = pmap[code]; }
+  if (!p){
+    const q = code.toLowerCase();
+    const m = products.filter(x => String(x.name).toLowerCase().includes(q));
+    if (m.length === 1) p = m[0];
+    else if (m.length > 1){ renderList(code); toast('اختار المنتج من القايمة'); return; }
+  }
+  if (!p){ toast('الكود مش موجود: ' + code, true); return; }
+  addProduct(p);
+}
+function addProduct(p){
+  const i = lines.findIndex(l => l.code === String(p.code));
+  if (i >= 0) lines[i].qty += 1;
+  else lines.push({code:String(p.code), name:p.name, price:p.price, qty:1, dt:'pct', dv:0});
+  select(i >= 0 ? i : lines.length - 1);
+}
+function select(i){ sel = i; mode = mode === 'qty' || i < 0 ? mode : mode; fresh = true; buf = ''; render(); }
+
+function render(){
+  const box = $('lines');
+  if (!lines.length){
+    box.innerHTML = '<div class="empty"><b>الفاتورة فاضية</b>اعمل سكان لأي منتج عشان تبدأ</div>';
+  } else {
+    box.innerHTML = '<table><thead><tr><th>المنتج</th><th>السعر</th><th>الكمية</th><th>خصم</th><th>الإجمالي</th><th></th></tr></thead><tbody>' +
+      lines.map((l,i) => `<tr class="row ${i===sel?'sel':''}" data-i="${i}">
+        <td><div class="nm">${esc(l.name)}</div><div class="cd">${esc(l.code)}</div></td>
+        <td class="num">${f2(l.price)}</td>
+        <td class="num"><b>${l.qty}</b></td>
+        <td>${l.dv>0?`<span class="dsc">${l.dt==='pct'?l.dv+'%':f2(l.dv)+' ج'}</span>`:''}</td>
+        <td class="num"><b>${f2(lineNet(l))}</b></td>
+        <td><button class="x" data-del="${i}" aria-label="حذف">×</button></td></tr>`).join('') + '</tbody></table>';
+  }
+  const t = totals();
+  $('tItems').textContent = lines.reduce((s,l) => s + l.qty, 0);
+  $('tSub').textContent = f2(t.sub);
+  $('tDisc').textContent = t.d > 0 ? '− ' + f2(t.d) : '0.00';
+  $('tTotal').textContent = f2(t.total);
+  $('targetTxt').innerHTML = sel >= 0 && lines[sel]
+    ? 'الخصم والكمية على: <b>' + esc(lines[sel].name) + '</b>'
+    : 'الخصم على: <b>إجمالي الفاتورة</b>';
+  $('toInv').style.display = sel >= 0 ? '' : 'none';
+  document.querySelectorAll('.mode').forEach(b => b.classList.toggle('on', b.dataset.m === mode));
+}
+function renderList(q){
+  const query = (q !== undefined ? q : $('scan').value).trim().toLowerCase();
+  const arr = (query ? products.filter(p => String(p.name).toLowerCase().includes(query) || String(p.code).toLowerCase().includes(query)) : products).slice(0, 60);
+  $('plist').innerHTML = arr.length
+    ? arr.map(p => `<button data-code="${esc(p.code)}"><span>${esc(p.name)}<br><small>${esc(p.code)}</small></span><b class="num">${f2(p.price)}</b></button>`).join('')
+    : '<div class="empty">مفيش منتجات مطابقة</div>';
+}
+
+/* ---------- الآلة الحاسبة ---------- */
+function press(k){
+  if (mode === 'qty' && (sel < 0 || !lines[sel])){ toast('اختار منتج الأول عشان تغيّر الكمية', true); return; }
+  if (k === '⌫'){ buf = buf.slice(0,-1); fresh = false; if (mode==='qty' && buf==='' ){ lines.splice(sel,1); sel = lines.length ? Math.min(sel, lines.length-1) : -1; fresh = true; render(); return; } }
+  else if (k === '.'){ buf = fresh ? '0.' : (buf.includes('.') ? buf : buf + '.'); fresh = false; }
+  else { buf = fresh ? k : buf + k; fresh = false; }
+  const v = parseFloat(buf) || 0;
+  if (mode === 'qty') lines[sel].qty = v;
+  else {
+    const dt = mode === 'pct' ? 'pct' : 'amt';
+    const val = dt === 'pct' ? Math.min(v,100) : v;
+    if (sel >= 0 && lines[sel]) { lines[sel].dt = dt; lines[sel].dv = val; }
+    else { inv.dt = dt; inv.dv = val; }
+  }
+  render();
+}
+function setMode(m){ mode = m; fresh = true; buf = ''; render(); }
+(function buildKeys(){
+  const L = ['7','8','9','qty','4','5','6','pct','1','2','3','amt','.','0','⌫','C'];
+  $('keys').innerHTML = L.map(k =>
+    k==='qty' ? '<button class="mode" data-m="qty">الكمية</button>' :
+    k==='pct' ? '<button class="mode d" data-m="pct">خصم %</button>' :
+    k==='amt' ? '<button class="mode d" data-m="amt">خصم جنيه</button>' :
+    k==='C'   ? '<button data-k="C" title="تصفير الخصم">C</button>' :
+    `<button data-k="${k}">${k}</button>`).join('');
+})();
+
+/* ---------- الأحداث ---------- */
+$('keys').addEventListener('mousedown', e => e.preventDefault());
+$('keys').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.m) return setMode(b.dataset.m);
+  if (b.dataset.k === 'C'){
+    if (mode === 'qty'){ if (lines[sel]) lines[sel].qty = 1; }
+    else if (sel >= 0 && lines[sel]) lines[sel].dv = 0; else inv.dv = 0;
+    buf = ''; fresh = true; return render();
+  }
+  press(b.dataset.k);
+});
+$('toInv').onclick = () => { sel = -1; if (mode === 'qty') mode = 'pct'; fresh = true; buf = ''; render(); };
+$('lines').addEventListener('click', e => {
+  const d = e.target.closest('[data-del]');
+  if (d){ lines.splice(+d.dataset.del,1); sel = -1; return render(); }
+  const r = e.target.closest('tr.row');
+  if (r) select(+r.dataset.i); else { sel = -1; render(); }
+  $('scan').focus();
+});
+$('plist').addEventListener('click', e => {
+  const b = e.target.closest('[data-code]'); if (!b) return;
+  addProduct(pmap[b.dataset.code]); $('scan').focus();
+});
+$('scan').addEventListener('input', () => renderList());
+$('scan').addEventListener('keydown', async e => {
+  if (e.key !== 'Enter') return;
+  const v = $('scan').value; $('scan').value = '';
+  await addCode(v); renderList();
+});
+$('reload').onclick = () => loadProducts(false);
+$('clear').onclick = () => { if (!lines.length || confirm('مسح الفاتورة الحالية؟')) reset(); };
+function reset(){ lines = []; inv = {dt:'pct',dv:0}; sel = -1; mode = 'qty'; buf=''; fresh=true; render(); $('scan').focus(); }
+
+$('pay').onclick = async () => {
+  const valid = lines.filter(l => l.qty > 0);
+  if (!valid.length) return toast('الفاتورة فاضية', true);
+  if (busy) return;
+  const t = totals();
+  const payload = valid.map(l => ({code:l.code, qty:l.qty, revenue: Math.round(lineNet(l) * t.factor * 100) / 100}));
+  busy = true; $('pay').disabled = true; $('pay').textContent = 'جاري الحفظ...';
+  try{
+    const r = await (await fetch(API, {method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body: JSON.stringify({lines: payload})})).json();
+    if (!r.ok) throw new Error(r.error);
+    if (r.missing && r.missing.length) toast('أكواد مش موجودة في الشيت: ' + r.missing.join(', '), true);
+    else toast('تم البيع وحفظه في الشيت ✓');
+    reset();
+  }catch(e){ toast('فشل الحفظ، الفاتورة لسه موجودة: ' + e.message, true); }
+  busy = false; $('pay').disabled = false; $('pay').textContent = 'تأكيد البيع';
+};
+
+/* ---------- سكان بالكاميرا ---------- */
+let scanner = null, camOn = false, lastCode = '', lastT = 0;
+function okBeep(){ try{ const a=new AudioContext(),o=a.createOscillator(); o.frequency.value=880; o.connect(a.destination); o.start(); setTimeout(()=>{o.stop();a.close()},90);}catch(e){} }
+function onScan(text){
+  const now = Date.now();
+  if (text === lastCode && now - lastT < 2000) return;   // يمنع تكرار نفس القراءة
+  lastCode = text; lastT = now;
+  okBeep(); addCode(text.trim());
+}
+async function startCam(){
+  if (camOn) return stopCam();
+  if (!window.Html5Qrcode) return toast('مكتبة الكاميرا مش متحملة، اتأكد من النت', true);
+  $('camBox').hidden = false;
+  try{
+    const F = Html5QrcodeSupportedFormats;
+    scanner = new Html5Qrcode('reader', {
+      verbose: false, useBarCodeDetectorIfSupported: true,
+      formatsToSupport: [F.CODE_39]
+    });
+    const cams = await Html5Qrcode.getCameras();
+    if (!cams.length) throw new Error('مفيش كاميرا');
+    const back = cams.find(c => /back|rear|environment|خلف/i.test(c.label));
+    await scanner.start((back || cams[0]).id, {fps: 15, qrbox: {width: 360, height: 120}}, onScan, () => {});
+    camOn = true; $('cam').classList.add('on'); $('cam').textContent = 'إيقاف الكاميرا';
+  }catch(e){
+    $('camBox').hidden = true; scanner = null;
+    const denied = /permission|denied|NotAllowed/i.test(String(e));
+    toast(denied ? 'الكاميرا ممنوعة، اسمح بيها من أيقونة القفل جنب الرابط' : 'تعذر تشغيل الكاميرا: ' + (e.message || e), true);
+  }
+}
+async function stopCam(){
+  try{ if (scanner){ await scanner.stop(); scanner.clear(); } }catch(e){}
+  scanner = null; camOn = false; $('camBox').hidden = true;
+  $('cam').classList.remove('on'); $('cam').textContent = 'سكان بالكاميرا';
+  $('scan').focus();
+}
+$('cam').onclick = startCam;
+$('camStop').onclick = stopCam;
+
+try{ const c = JSON.parse(localStorage.getItem('pos_products') || '[]'); if (c.length) setProducts(c); }catch(e){}
+render(); renderList(); loadProducts(true);
+</script>
+</body>
+</html>
